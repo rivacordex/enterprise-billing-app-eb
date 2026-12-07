@@ -130,8 +130,8 @@ const DEFAULT_PRIVATE_NETWORK_FEE = "50000.00";
 // resolver matches the UDR feed's MNO column against (prp.py, rm21 §2), so it
 // must equal the `mno_public_id` the usage files and the rate card's MNO Name
 // column carry: MNO1/MNO2/MNO3/MNO4, the keys the demo UDR feed and rate card
-// CSVs are built with (the `MNOn` fixture convention applies to test fixtures,
-// not to this demo). An existing customer whose key differs is re-keyed on the
+// CSVs are built with (the same `MNOn` convention the test fixtures use).
+// An existing customer whose key differs is re-keyed on the
 // re-run (ensureMnoKey).
 interface MnoCustomerSeed {
   mnoPublicKey: string;
