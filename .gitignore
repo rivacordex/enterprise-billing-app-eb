@@ -110,6 +110,3 @@ workflow-management/dev/sftp/keys/*
 
 # Stray repo snapshot archive — never track (was committed by accident)
 /archive.tar
-
-# SonarQube scanner output
-.scannerwork/

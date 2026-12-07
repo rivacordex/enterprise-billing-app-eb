@@ -130,8 +130,8 @@ const DEFAULT_PRIVATE_NETWORK_FEE = "50000.00";
 // resolver matches the UDR feed's MNO column against (prp.py, rm21 §2), so it
 // must equal the `mno_public_id` the usage files and the rate card's MNO Name
 // column carry: MNO1/MNO2/MNO3/MNO4, the keys the demo UDR feed and rate card
-// CSVs are built with (the same `MNOn` convention the test fixtures use).
-// An existing customer whose key differs is re-keyed on the
+// CSVs are built with (the `MNOn` fixture convention applies to test fixtures,
+// not to this demo). An existing customer whose key differs is re-keyed on the
 // re-run (ensureMnoKey).
 interface MnoCustomerSeed {
   mnoPublicKey: string;
@@ -826,6 +826,7 @@ async function ensureSubscription(
   const [existing] = await db
     .select({
       productInventoryId: productInventory.productInventoryId,
+      startDate: productInventory.startDate,
     })
     .from(productInventory)
     .where(
@@ -839,14 +840,14 @@ async function ensureSubscription(
   if (existing) {
     // An interrupted earlier run can leave the subscription at its submitted
     // (today's) start date — finish that backdate; never move one forward.
-    const previousStartDate = await backdateSubscription(
-      backdateDb,
-      existing.productInventoryId,
-      demoStartDate,
-    );
-    if (previousStartDate !== null) {
+    if (existing.startDate > demoStartDate) {
+      await backdateSubscription(
+        backdateDb,
+        existing.productInventoryId,
+        demoStartDate,
+      );
       logger.info(
-        `db:seed-mno-demo: ${seed.name} × "${offering.name}" start moved ${previousStartDate} → ${demoStartDate}.`,
+        `db:seed-mno-demo: ${seed.name} × "${offering.name}" start moved ${existing.startDate} → ${demoStartDate}.`,
       );
     }
     return { inventoryId: existing.productInventoryId, created: false };
@@ -885,21 +886,16 @@ async function backdateSubscription(
   backdateDb: Database,
   inventoryId: string,
   startDate: string,
-): Promise<string | null> {
-  return backdateDb.transaction(async (tx) => {
+): Promise<void> {
+  await backdateDb.transaction(async (tx) => {
     const [inventory] = await tx
-      .select({
-        productOrderItemId: productInventory.productOrderItemId,
-        startDate: productInventory.startDate,
-      })
+      .select({ productOrderItemId: productInventory.productOrderItemId })
       .from(productInventory)
       .where(eq(productInventory.productInventoryId, inventoryId))
-      .for("update");
+      .limit(1);
     if (!inventory) {
       throw new Error(`db:seed-mno-demo: inventory ${inventoryId} vanished.`);
     }
-    if (inventory.startDate <= startDate) return null;
-
     await tx
       .update(productOrderItem)
       .set({ startDate })
@@ -920,7 +916,6 @@ async function backdateSubscription(
           gt(inventoryStatusHistory.effectiveDate, startDate),
         ),
       );
-    return inventory.startDate;
   });
 }
 
